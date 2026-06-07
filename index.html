@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WATCHER TILE</title>
+  <style>
+    :root {
+      --cyan: #28f6ff;
+      --blue: #2178ff;
+      --red: #ff4634;
+      --orange: #ffad32;
+      --lime: #9dff4d;
+      --pink: #ff4de1;
+      --panel: rgba(4, 8, 18, 0.76);
+      --line: rgba(64, 246, 255, 0.45);
+      color-scheme: dark;
+      font-family: "Trebuchet MS", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #010207;
+      color: white;
+      touch-action: none;
+      user-select: none;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255,255,255,0.045) 0,
+          rgba(255,255,255,0.045) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      mix-blend-mode: screen;
+      opacity: 0.42;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 11;
+      box-shadow: inset 0 0 95px rgba(0,0,0,0.94), inset 0 0 24px rgba(40,246,255,0.18);
+      border-radius: 22px;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      filter: saturate(1.25) contrast(1.08) drop-shadow(0 0 7px rgba(40,246,255,0.22));
+    }
+
+    .hud {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      z-index: 20;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .stats, .top-actions, .mode-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip, button {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: white;
+      min-height: 36px;
+      border-radius: 6px;
+      padding: 8px 10px;
+      text-shadow: 0 0 8px rgba(40,246,255,0.7);
+      box-shadow: 0 0 18px rgba(40,246,255,0.12);
+      backdrop-filter: blur(4px);
+    }
+
+    .chip {
+      min-width: 74px;
+      text-align: center;
+      font-size: clamp(11px, 1.8vw, 13px);
+      letter-spacing: 0;
+      line-height: 1.1;
+    }
+
+    .chip strong {
+      display: block;
+      color: var(--cyan);
+      font-size: clamp(14px, 2.6vw, 18px);
+      margin-top: 2px;
+    }
+
+    button {
+      pointer-events: auto;
+      cursor: pointer;
+      font: 700 13px/1 "Trebuchet MS", Arial, sans-serif;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+
+    button:active { transform: translateY(1px) scale(0.98); }
+    button:hover { border-color: rgba(157,255,77,0.8); }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(40,246,255,0.12), transparent 30%),
+        linear-gradient(rgba(1,2,7,0.72), rgba(1,2,7,0.88));
+    }
+
+    .panel {
+      width: min(680px, 100%);
+      border: 1px solid rgba(40,246,255,0.62);
+      border-radius: 8px;
+      background: rgba(2, 5, 16, 0.86);
+      padding: clamp(18px, 4vw, 34px);
+      box-shadow: 0 0 48px rgba(40,246,255,0.18), inset 0 0 22px rgba(33,120,255,0.12);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: var(--cyan);
+      font-size: clamp(36px, 8vw, 76px);
+      line-height: .9;
+      letter-spacing: 0;
+      text-shadow: 0 0 18px rgba(40,246,255,0.88), 4px 4px 0 rgba(255,77,225,0.45);
+    }
+
+    .tagline {
+      color: #d7fbff;
+      max-width: 48rem;
+      margin: 12px 0 18px;
+      line-height: 1.45;
+      font-size: clamp(14px, 2vw, 17px);
+    }
+
+    .menu-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .primary {
+      background: linear-gradient(180deg, rgba(40,246,255,0.34), rgba(33,120,255,0.22));
+      border-color: rgba(40,246,255,0.9);
+      color: #f6ffff;
+    }
+
+    .danger {
+      border-color: rgba(255,70,52,0.8);
+      color: #ffd8d3;
+    }
+
+    .small-note {
+      color: rgba(235,253,255,0.74);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 18px;
+    }
+
+    .rules-list {
+      display: grid;
+      gap: 10px;
+      margin: 18px 0 0;
+      padding: 0;
+      list-style: none;
+      color: #e9fdff;
+      font-size: clamp(13px, 2vw, 16px);
+      line-height: 1.42;
+    }
+
+    .rules-list li {
+      border-left: 3px solid rgba(40,246,255,0.75);
+      padding-left: 10px;
+    }
+
+    .rules-list strong {
+      display: block;
+      color: var(--cyan);
+      text-shadow: 0 0 8px rgba(40,246,255,0.55);
+    }
+
+    .rules-panel .menu-row {
+      position: sticky;
+      bottom: 0;
+      margin: 18px -2px -2px;
+      padding-top: 12px;
+      background: linear-gradient(180deg, rgba(2,5,16,0), rgba(2,5,16,0.98) 36%);
+    }
+
+    .jp {
+      display: block;
+      color: rgba(232, 253, 255, 0.82);
+      margin-top: 3px;
+      font-size: 0.92em;
+    }
+
+    .hidden { display: none !important; }
+
+    .mobile-controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 22;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 14px;
+      pointer-events: none;
+    }
+
+    .dpad {
+      width: 148px;
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 5px;
+      pointer-events: auto;
+    }
+
+    .dpad button, .action-pad button {
+      min-width: 46px;
+      min-height: 46px;
+      padding: 0;
+      font-size: 18px;
+    }
+
+    .dpad .up { grid-column: 2; grid-row: 1; }
+    .dpad .left { grid-column: 1; grid-row: 2; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+    .dpad .down { grid-column: 2; grid-row: 3; }
+
+    .action-pad {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .action-pad button {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 118px;
+      transform: translateX(-50%);
+      z-index: 25;
+      min-width: min(420px, calc(100vw - 28px));
+      text-align: center;
+      color: var(--lime);
+      text-shadow: 0 0 10px rgba(157,255,77,.8);
+      pointer-events: none;
+      font-weight: 800;
+      opacity: 0;
+      transition: opacity .2s ease;
+    }
+
+    .toast.show { opacity: 1; }
+
+    .play-guide {
+      position: fixed;
+      left: max(10px, env(safe-area-inset-left));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 21;
+      width: min(420px, calc(100vw - 20px));
+      border: 1px solid rgba(157,255,77,0.45);
+      border-radius: 6px;
+      background: rgba(3, 8, 18, 0.82);
+      padding: 10px;
+      box-shadow: 0 0 22px rgba(157,255,77,0.12);
+      backdrop-filter: blur(5px);
+      pointer-events: none;
+    }
+
+    .guide-row {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 8px;
+      align-items: baseline;
+      color: #eafdff;
+      font-size: clamp(12px, 2vw, 15px);
+      line-height: 1.25;
+    }
+
+    .guide-row + .guide-row { margin-top: 6px; }
+
+    .guide-label {
+      color: var(--cyan);
+      font-weight: 800;
+      text-shadow: 0 0 8px rgba(40,246,255,0.6);
+    }
+
+    .guide-value strong {
+      color: var(--lime);
+      text-shadow: 0 0 8px rgba(157,255,77,0.65);
+    }
+
+    .guide-value.danger strong {
+      color: var(--pink);
+      text-shadow: 0 0 8px rgba(255,77,225,0.85);
+    }
+
+    @media (hover: none), (max-width: 820px) {
+      .mobile-controls { display: flex; }
+      .hud { align-items: flex-start; }
+      .top-actions button { min-width: 38px; padding: 8px; }
+      .chip { min-width: 62px; padding: 7px 8px; }
+      .panel { margin-bottom: 84px; }
+      .rules-panel { max-height: calc(100vh - 128px); overflow: auto; }
+      .play-guide {
+        left: 50%;
+        bottom: 178px;
+        transform: translateX(-50%);
+        width: min(420px, calc(100vw - 28px));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .hud {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .top-actions { justify-content: flex-end; }
+      .stats { max-width: 100%; }
+      .mode-tools { max-width: 100%; }
+      .mobile-controls { bottom: max(8px, env(safe-area-inset-bottom)); }
+      .dpad {
+        width: 128px;
+        grid-template-columns: repeat(3, 40px);
+        grid-template-rows: repeat(3, 40px);
+        gap: 4px;
+      }
+      .dpad button { min-width: 40px; min-height: 40px; }
+      .action-pad button { width: 54px; height: 54px; }
+      .action-pad button {
+        font-size: 11px;
+        line-height: 1;
+      }
+      .play-guide {
+        bottom: 168px;
+        padding: 8px;
+      }
+      .guide-row {
+        grid-template-columns: 66px 1fr;
+        gap: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="stats" id="stats">
+      <div class="chip">SCORE<strong id="score">0</strong></div>
+      <div class="chip">LIVES<strong id="lives">3</strong></div>
+      <div class="chip">LEVEL<strong id="level">1</strong></div>
+      <div class="chip">BEST<strong id="best">0</strong></div>
+    </div>
+    <div class="top-actions">
+      <button id="cameraBtn" title="Toggle camera">CAM x1.0</button>
+      <button id="muteBtn" title="Mute sound">SOUND</button>
+      <button id="menuBtn" title="Return to menu">MENU</button>
+    </div>
+    <div class="mode-tools hidden" id="modeTools">
+      <button id="clearBtn">CLEAR</button>
+      <button id="shapeBtn">SHAPE</button>
+      <button id="colorBtn">COLOR</button>
+    </div>
+  </div>
+
+  <div class="mobile-controls" id="mobileControls">
+    <div class="dpad">
+      <button class="up" data-hold="up">▲</button>
+      <button class="left" data-hold="left">◀</button>
+      <button class="right" data-hold="right">▶</button>
+      <button class="down" data-hold="down">▼</button>
+    </div>
+    <div class="action-pad">
+      <button data-tap="jump">JUMP</button>
+      <button data-tap="fire">FIRE</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="play-guide hidden" id="playGuide">
+    <div class="guide-row">
+      <span class="guide-label">TILES</span>
+      <span class="guide-value" id="guideTiles">Paint red/orange tiles.</span>
+    </div>
+    <div class="guide-row">
+      <span class="guide-label">CORE</span>
+      <span class="guide-value" id="guideCore">Wait for the stage to begin.</span>
+    </div>
+    <div class="guide-row">
+      <span class="guide-label">NEXT</span>
+      <span class="guide-value" id="guideNext">Move onto a red tile.</span>
+    </div>
+  </div>
+
+  <section class="screen" id="titleScreen">
+    <div class="panel">
+      <h1>WATCHER TILE</h1>
+      <p class="tagline">Step on red/orange tiles to turn them blue, watch the center core, then shoot it when the shield breaks.</p>
+      <div class="menu-row">
+        <button class="primary" id="startBtn">START ARCADE</button>
+        <button id="doodleBtn">POLYGON DOODLE</button>
+        <button id="rulesBtn">RULES</button>
+        <button id="titleMuteBtn">SOUND</button>
+      </div>
+      <p class="small-note">
+        Move with WASD or arrows. Space jumps. Z or click fires. On phones, use the glowing touch controls.<br>
+        WASD または矢印キーで移動。Spaceでジャンプ。Zまたはクリックで射撃。スマホでは画面下のタッチ操作を使います。
+      </p>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="rulesScreen">
+    <div class="panel rules-panel">
+      <h1>RULES / ルール</h1>
+      <p class="tagline">
+        Step on red/orange tiles, wait for CORE SAFE before jumping, then shoot the center core after its shield breaks.<br>
+        赤・オレンジのタイルを踏み、ジャンプはCORE SAFEの時だけ。シールドが壊れたら中央コアを撃ちます。
+      </p>
+      <ul class="rules-list">
+        <li><strong>1. Paint Tiles</strong> Step on every red/orange tile. The TILES counter shows progress.<span class="jp">赤・オレンジのタイルを踏みます。画面のTILES表示で進み具合がわかります。</span></li>
+        <li><strong>2. Jump Over Hazards</strong> Use JUMP to cross mines, lasers, and enemies without touching them.<span class="jp">JUMPは地雷・レーザー・敵を踏まずに越えるために使います。</span></li>
+        <li><strong>3. Watch the Core</strong> CORE DANGER means the pink center is watching. Jumping then costs a life.<span class="jp">CORE DANGERは中央のピンクのコアが監視中という意味です。その時にジャンプするとライフを失います。</span></li>
+        <li><strong>4. Break Shield</strong> When all tiles are painted, the shield drops and NEXT tells you to fire.<span class="jp">全部塗るとシールドが消え、NEXTに撃つ指示が出ます。</span></li>
+        <li><strong>5. Shoot Core</strong> Fire at the exposed center core to clear the stage.<span class="jp">むき出しになった中央コアを撃つとステージクリアです。</span></li>
+        <li><strong>Jump Safely</strong> CORE SAFE means jumping is safe for a short moment.<span class="jp">CORE SAFEの時は、短い間だけ安全にジャンプできます。</span></li>
+        <li><strong>Survive</strong> Avoid drones, mines, laser sweeps, gaps, and tunnel polygons.<span class="jp">ドローン、地雷、レーザー、穴、トンネル内のポリゴンを避けます。</span></li>
+        <li><strong>Risk View</strong> The higher camera gives a x2 score multiplier.<span class="jp">高い視点カメラではスコア倍率が x2 になります。</span></li>
+        <li><strong>Doodle</strong> Polygon Doodle has no enemies. Move, stamp shapes, change colors, and leave glowing trails.<span class="jp">Polygon Doodleには敵がいません。移動して図形を置き、色を変え、光る軌跡で遊べます。</span></li>
+      </ul>
+      <div class="menu-row">
+        <button class="primary" id="closeRulesBtn">BACK</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="gameOverScreen">
+    <div class="panel">
+      <h1>CORE DREAM ENDED</h1>
+      <p class="tagline" id="finalText">Score 0</p>
+      <div class="menu-row">
+        <button class="primary" id="restartBtn">RESTART</button>
+        <button id="gameOverMenuBtn">MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.min.js"></script>
+  <script>
+    // WATCHER TILE: single-file arcade/web-art game.
+    const hasThree = typeof THREE !== "undefined";
+    const storageKey = "polygonRebel84Best";
+    const ui = {
+      score: document.getElementById("score"),
+      lives: document.getElementById("lives"),
+      level: document.getElementById("level"),
+      best: document.getElementById("best"),
+      stats: document.getElementById("stats"),
+      title: document.getElementById("titleScreen"),
+      rules: document.getElementById("rulesScreen"),
+      over: document.getElementById("gameOverScreen"),
+      finalText: document.getElementById("finalText"),
+      toast: document.getElementById("toast"),
+      cameraBtn: document.getElementById("cameraBtn"),
+      muteBtn: document.getElementById("muteBtn"),
+      titleMuteBtn: document.getElementById("titleMuteBtn"),
+      menuBtn: document.getElementById("menuBtn"),
+      playGuide: document.getElementById("playGuide"),
+      guideTiles: document.getElementById("guideTiles"),
+      guideCore: document.getElementById("guideCore"),
+      guideNext: document.getElementById("guideNext"),
+      modeTools: document.getElementById("modeTools"),
+      clearBtn: document.getElementById("clearBtn"),
+      shapeBtn: document.getElementById("shapeBtn"),
+      colorBtn: document.getElementById("colorBtn")
+    };
+
+    let audioCtx;
+    let muted = false;
+
+    function showRules() {
+      ui.rules.classList.remove("hidden");
+    }
+
+    function hideRules() {
+      ui.rules.classList.add("hidden");
+    }
+
+    function setGuide(visible, tilesText = "", coreText = "", nextText = "", coreDanger = false) {
+      ui.playGuide.classList.toggle("hidden", !visible);
+      if (!visible) return;
+      ui.guideTiles.textContent = tilesText;
+      ui.guideCore.innerHTML = coreText;
+      ui.guideNext.textContent = nextText;
+      ui.guideCore.classList.toggle("danger", coreDanger);
+    }
+
+    document.getElementById("rulesBtn").addEventListener("click", showRules);
+    document.getElementById("closeRulesBtn").addEventListener("click", hideRules);
+
+    if (!hasThree) {
+      startCanvasFallback();
+    } else {
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x010207);
+    scene.fog = new THREE.FogExp2(0x010207, 0.035);
+
+    const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.prepend(renderer.domElement);
+
+    const clock = new THREE.Clock();
+    const keys = new Set();
+    const heldTouch = new Set();
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const tmpVec = new THREE.Vector3();
+
+    let mode = "menu";
+    let score = 0;
+    let lives = 3;
+    let level = 1;
+    let best = Number(localStorage.getItem(storageKey) || 0);
+    let cameraMode = 0;
+    let lastStep = 0;
+    let lastShot = 0;
+    let invuln = 0;
+    let tunnelTimer = 0;
+    let tunnelLength = 14;
+    let doodleColorIndex = 0;
+    let doodleShapeIndex = 0;
+    let currentToast = 0;
+
+    const palette = [0x28f6ff, 0x2178ff, 0x9dff4d, 0xff4de1, 0xffad32, 0xffffff];
+    const world = new THREE.Group();
+    const tileGroup = new THREE.Group();
+    const hazardGroup = new THREE.Group();
+    const decoGroup = new THREE.Group();
+    const shotGroup = new THREE.Group();
+    const trailGroup = new THREE.Group();
+    scene.add(world, tileGroup, hazardGroup, decoGroup, shotGroup, trailGroup);
+
+    const ambient = new THREE.AmbientLight(0x7acfff, 0.9);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    keyLight.position.set(5, 9, 7);
+    scene.add(ambient, keyLight);
+
+    const materials = {
+      red: new THREE.MeshBasicMaterial({ color: 0xff4634 }),
+      orange: new THREE.MeshBasicMaterial({ color: 0xffad32 }),
+      blue: new THREE.MeshBasicMaterial({ color: 0x2178ff }),
+      cyan: new THREE.MeshBasicMaterial({ color: 0x28f6ff }),
+      edge: new THREE.LineBasicMaterial({ color: 0xa9fbff, transparent: true, opacity: 0.72 }),
+      rebel: new THREE.MeshBasicMaterial({ color: 0x9dff4d }),
+      rebelDark: new THREE.MeshBasicMaterial({ color: 0x0d5c4d }),
+      eyeOpen: new THREE.MeshBasicMaterial({ color: 0xff4de1 }),
+      eyeClosed: new THREE.MeshBasicMaterial({ color: 0x122652 }),
+      core: new THREE.MeshBasicMaterial({ color: 0x101733 }),
+      enemy: new THREE.MeshBasicMaterial({ color: 0xff4de1 }),
+      laser: new THREE.MeshBasicMaterial({ color: 0xfff05a }),
+      mine: new THREE.MeshBasicMaterial({ color: 0xff4634 }),
+      shot: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      ghost: new THREE.MeshBasicMaterial({ color: 0x28f6ff, transparent: true, opacity: 0.24 })
+    };
+
+    const state = {
+      tiles: [],
+      enemies: [],
+      lasers: [],
+      mines: [],
+      tunnelObjects: [],
+      shots: [],
+      doodleShapes: [],
+      player: null,
+      core: null,
+      shield: null,
+      eye: null,
+      platformSize: 7,
+      converted: 0,
+      required: 0,
+      coreBroken: false,
+      eyeOpen: true,
+      rhythm: 2.2
+    };
+
+    function play(type) {
+      if (muted) return;
+      audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const data = {
+        step: [180, 0.035, "square", 0.035],
+        jump: [420, 0.11, "triangle", 0.055],
+        paint: [680, 0.045, "square", 0.045],
+        hit: [75, 0.22, "sawtooth", 0.09],
+        shoot: [920, 0.055, "square", 0.05],
+        clear: [520, 0.28, "triangle", 0.08],
+        core: [110, 0.45, "sawtooth", 0.1]
+      }[type] || [300, 0.08, "square", 0.04];
+      osc.type = data[2];
+      osc.frequency.setValueAtTime(data[0], t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(45, data[0] * 0.55), t + data[1]);
+      gain.gain.setValueAtTime(data[3], t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + data[1]);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + data[1] + 0.02);
+    }
+
+    function setMuted(value) {
+      muted = value;
+      ui.muteBtn.textContent = muted ? "MUTED" : "SOUND";
+      ui.titleMuteBtn.textContent = muted ? "MUTED" : "SOUND";
+    }
+
+    function clearGroup(group) {
+      while (group.children.length) {
+        const obj = group.children.pop();
+        obj.traverse?.(child => {
+          child.geometry?.dispose?.();
+        });
+      }
+    }
+
+    function makeWireBox(mesh, color = 0xa9fbff) {
+      const edges = new THREE.EdgesGeometry(mesh.geometry);
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.58 }));
+      mesh.add(line);
+      return line;
+    }
+
+    function makeTile(x, z, target) {
+      const geo = new THREE.BoxGeometry(1, 0.18, 1);
+      const mat = target ? (Math.random() > 0.5 ? materials.red : materials.orange) : materials.ghost;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, 0, z);
+      makeWireBox(mesh);
+      tileGroup.add(mesh);
+      return { x, z, mesh, target, converted: false };
+    }
+
+    function createPlayer() {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), materials.rebel);
+      const nose = new THREE.Mesh(new THREE.TetrahedronGeometry(0.24, 0), materials.rebelDark);
+      nose.position.set(0, 0.1, -0.36);
+      group.add(body, nose);
+      makeWireBox(body, 0xe6ffb4);
+      group.position.set(0, 0.65, 0);
+      world.add(group);
+      return { group, gridX: 0, gridZ: 0, yVel: 0, jumping: false, aim: new THREE.Vector3(0, 0, -1), tunnelX: 0, tunnelY: 0 };
+    }
+
+    function createCore() {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), materials.core);
+      const shield = new THREE.Mesh(new THREE.SphereGeometry(1.25, 18, 10), new THREE.MeshBasicMaterial({
+        color: 0x28f6ff, transparent: true, opacity: 0.16, wireframe: true
+      }));
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 8), materials.eyeOpen);
+      eye.scale.set(1.75, 0.55, 0.5);
+      eye.position.set(0, 0.12, 0.82);
+      group.add(body, shield, eye);
+      group.position.set(0, 2.55, 0);
+      world.add(group);
+      state.shield = shield;
+      state.eye = eye;
+      return group;
+    }
+
+    function addDecor(levelSeed) {
+      clearGroup(decoGroup);
+      const count = 16 + Math.min(levelSeed * 2, 20);
+      for (let i = 0; i < count; i++) {
+        const geo = [new THREE.TetrahedronGeometry(0.45, 0), new THREE.OctahedronGeometry(0.38, 0), new THREE.BoxGeometry(0.6, 0.6, 0.6)][i % 3];
+        const mat = new THREE.MeshBasicMaterial({ color: palette[i % palette.length], transparent: true, opacity: 0.45 });
+        const mesh = new THREE.Mesh(geo, mat);
+        const angle = (i / count) * Math.PI * 2;
+        const radius = 7 + (i % 5) * 1.6;
+        mesh.position.set(Math.cos(angle) * radius, -1 + (i % 6) * 0.8, Math.sin(angle) * radius);
+        mesh.rotation.set(i * 0.4, i * 0.7, i * 0.2);
+        makeWireBox(mesh);
+        decoGroup.add(mesh);
+      }
+    }
+
+    function startArcade() {
+      mode = "arcade";
+      score = 0;
+      lives = 3;
+      level = 1;
+      ui.title.classList.add("hidden");
+      ui.over.classList.add("hidden");
+      ui.stats.classList.remove("hidden");
+      ui.modeTools.classList.add("hidden");
+      ui.playGuide.classList.remove("hidden");
+      buildLevel();
+      updateUI();
+      showToast("Goal: paint every red/orange tile.");
+      play("clear");
+    }
+
+    function buildLevel() {
+      clearGroup(world);
+      clearGroup(tileGroup);
+      clearGroup(hazardGroup);
+      clearGroup(shotGroup);
+      state.tiles = [];
+      state.enemies = [];
+      state.lasers = [];
+      state.mines = [];
+      state.shots = [];
+      state.tunnelObjects = [];
+      state.converted = 0;
+      state.coreBroken = false;
+      state.platformSize = Math.max(4, 5 - Math.floor((level - 1) / 5));
+      state.rhythm = Math.max(1.05, 2.35 - level * 0.08);
+      const n = state.platformSize;
+      const half = Math.floor(n / 2);
+      for (let x = -half; x <= half; x++) {
+        for (let z = -half; z <= half; z++) {
+          const gap = level > 2 && Math.abs(x) + Math.abs(z) > 1 && Math.random() < Math.min(0.08 + level * 0.012, 0.2);
+          if (gap) continue;
+          const target = !(x === 0 && z === 0);
+          state.tiles.push(makeTile(x, z, target));
+        }
+      }
+      state.required = state.tiles.filter(t => t.target).length;
+      state.player = createPlayer();
+      state.core = createCore();
+      addDecor(level);
+      addHazards();
+      paintCurrentTile(false);
+    }
+
+    function addHazards() {
+      const enemyCount = Math.min(1 + Math.floor(level / 2), 7);
+      const targetTiles = state.tiles.filter(t => t.target);
+      for (let i = 0; i < enemyCount; i++) {
+        const tile = targetTiles[(i * 5 + level) % targetTiles.length];
+        const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.38, 0), materials.enemy);
+        mesh.position.set(tile.x, 0.58, tile.z);
+        makeWireBox(mesh, 0xffb1f0);
+        hazardGroup.add(mesh);
+        state.enemies.push({ mesh, gridX: tile.x, gridZ: tile.z, dir: i % 2 ? "x" : "z", phase: i * 0.7, speed: 0.78 + level * 0.06 });
+      }
+      const mineCount = Math.min(1 + Math.floor(level / 2), 6);
+      for (let i = 0; i < mineCount; i++) {
+        const tile = targetTiles[(i * 7 + 3) % targetTiles.length];
+        if (!tile || (tile.x === 0 && tile.z === 0)) continue;
+        const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), materials.mine);
+        mesh.position.set(tile.x, 0.47, tile.z);
+        makeWireBox(mesh, 0xffc8c0);
+        hazardGroup.add(mesh);
+        state.mines.push({ mesh, x: tile.x, z: tile.z });
+      }
+      const laserCount = Math.min(Math.floor((level - 1) / 2), 4);
+      for (let i = 0; i < laserCount; i++) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, state.platformSize + 1), materials.laser);
+        mesh.position.set(-Math.floor(state.platformSize / 2) + i * 2, 0.72, 0);
+        hazardGroup.add(mesh);
+        state.lasers.push({ mesh, axis: i % 2 ? "z" : "x", phase: i * 1.4 });
+      }
+    }
+
+    function getTile(x, z) {
+      return state.tiles.find(t => t.x === x && t.z === z);
+    }
+
+    function movePlayer(dx, dz) {
+      if (mode === "tunnel" || mode === "doodle") return;
+      const now = performance.now();
+      if (now - lastStep < 145) return;
+      const nx = state.player.gridX + dx;
+      const nz = state.player.gridZ + dz;
+      const tile = getTile(nx, nz);
+      if (!tile) {
+        damage("Fell through a missing thought.");
+        return;
+      }
+      state.player.gridX = nx;
+      state.player.gridZ = nz;
+      state.player.aim.set(dx, 0, dz).normalize();
+      state.player.group.position.x = nx;
+      state.player.group.position.z = nz;
+      lastStep = now;
+      paintCurrentTile(true);
+      play("step");
+    }
+
+    function paintCurrentTile(addScore) {
+      const tile = getTile(state.player.gridX, state.player.gridZ);
+      if (!tile || !tile.target || tile.converted) return;
+      tile.converted = true;
+      tile.mesh.material = Math.random() > 0.5 ? materials.blue : materials.cyan;
+      state.converted++;
+      if (addScore) score += 100 * (cameraMode ? 2 : 1);
+      play("paint");
+      if (state.converted >= state.required && !state.coreBroken) {
+        state.coreBroken = true;
+        state.shield.visible = false;
+        showToast("Shield broken. Shoot the center core.");
+        score += 500 * (cameraMode ? 2 : 1);
+        play("core");
+      }
+      updateUI();
+    }
+
+    function jump() {
+      if (mode === "arcade" && !state.player.jumping) {
+        state.player.yVel = 0.18;
+        state.player.jumping = true;
+        play("jump");
+        if (state.eyeOpen) damage("The open eye punished the jump.", true);
+      } else if (mode === "tunnel") {
+        state.player.tunnelY = Math.min(3, state.player.tunnelY + 0.7);
+      }
+    }
+
+    function fire() {
+      if (performance.now() - lastShot < 180) return;
+      lastShot = performance.now();
+      play("shoot");
+      if (mode === "arcade") {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), materials.shot);
+        const dir = state.player.aim.clone();
+        mesh.position.copy(state.player.group.position).add(new THREE.Vector3(0, 0.08, 0)).add(dir.clone().multiplyScalar(0.6));
+        shotGroup.add(mesh);
+        state.shots.push({ mesh, dir, life: 1.2 });
+      } else if (mode === "tunnel") {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), materials.shot);
+        mesh.position.set(state.player.tunnelX, state.player.tunnelY, 4);
+        shotGroup.add(mesh);
+        state.shots.push({ mesh, dir: new THREE.Vector3(0, 0, -1), life: 1.6 });
+      } else if (mode === "doodle") {
+        dropDoodleShape();
+      }
+    }
+
+    function damage(message, fromWatcher = false) {
+      if (invuln > 0 && !fromWatcher) return;
+      lives--;
+      invuln = 1.35;
+      play("hit");
+      showToast(message);
+      if (lives <= 0) gameOver();
+      updateUI();
+    }
+
+    function attackCore() {
+      if (!state.coreBroken) {
+        showToast("The shield still hums.");
+        return;
+      }
+      score += 1200 * (cameraMode ? 2 : 1);
+      level++;
+      updateUI();
+      startTunnel();
+    }
+
+    function startTunnel() {
+      mode = "tunnel";
+      tunnelTimer = 0;
+      clearGroup(tileGroup);
+      clearGroup(hazardGroup);
+      clearGroup(world);
+      state.tunnelObjects = [];
+      state.shots = [];
+      clearGroup(shotGroup);
+      state.player = createPlayer();
+      state.player.group.position.set(0, 0, 5);
+      state.player.tunnelX = 0;
+      state.player.tunnelY = 0;
+      for (let i = 0; i < 38; i++) {
+        const geo = [new THREE.BoxGeometry(.5,.5,.5), new THREE.TetrahedronGeometry(.48,0), new THREE.OctahedronGeometry(.45,0)][i % 3];
+        const mat = new THREE.MeshBasicMaterial({ color: palette[i % palette.length] });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set((Math.random() - .5) * 7, (Math.random() - .5) * 5, -i * 3 - 8);
+        makeWireBox(mesh);
+        hazardGroup.add(mesh);
+        state.tunnelObjects.push({ mesh, spin: Math.random() * 2 + .6 });
+      }
+      showToast("Tunnel bonus. Dodge or shoot the drifting polygons.");
+      setGuide(true, "BONUS TUNNEL", "<strong>SAFE</strong>", "Dodge or shoot polygons until the next level.");
+    }
+
+    function finishTunnel() {
+      mode = "arcade";
+      buildLevel();
+      showToast("Level " + level + ": surveillance geometry shifts.");
+      play("clear");
+    }
+
+    function gameOver() {
+      mode = "over";
+      best = Math.max(best, score);
+      localStorage.setItem(storageKey, String(best));
+      ui.finalText.textContent = "Score " + score + " / Best " + best;
+      ui.over.classList.remove("hidden");
+      ui.playGuide.classList.add("hidden");
+      updateUI();
+    }
+
+    function startDoodle() {
+      mode = "doodle";
+      ui.title.classList.add("hidden");
+      ui.over.classList.add("hidden");
+      ui.stats.classList.add("hidden");
+      ui.modeTools.classList.remove("hidden");
+      ui.playGuide.classList.remove("hidden");
+      clearGroup(world);
+      clearGroup(tileGroup);
+      clearGroup(hazardGroup);
+      clearGroup(shotGroup);
+      clearGroup(trailGroup);
+      state.doodleShapes = [];
+      state.player = createPlayer();
+      state.player.group.position.set(0, 0.5, 0);
+      addDoodleFloor();
+      setGuide(true, "DOODLE MODE", "<strong>NO ENEMIES</strong>", "Move around. FIRE stamps shapes. COLOR and SHAPE change the trail.");
+      showToast("Doodle mode: move and stamp shapes.");
+    }
+
+    function addDoodleFloor() {
+      for (let x = -4; x <= 4; x++) {
+        for (let z = -4; z <= 4; z++) makeTile(x, z, false);
+      }
+      addDecor(3);
+    }
+
+    function dropDoodleShape() {
+      const geos = [
+        new THREE.TetrahedronGeometry(0.38, 0),
+        new THREE.OctahedronGeometry(0.36, 0),
+        new THREE.IcosahedronGeometry(0.34, 0),
+        new THREE.BoxGeometry(0.5, 0.5, 0.5)
+      ];
+      const mat = new THREE.MeshBasicMaterial({ color: palette[doodleColorIndex] });
+      const mesh = new THREE.Mesh(geos[doodleShapeIndex].clone(), mat);
+      mesh.position.copy(state.player.group.position);
+      mesh.position.y = 0.55;
+      makeWireBox(mesh);
+      trailGroup.add(mesh);
+      state.doodleShapes.push(mesh);
+      play("paint");
+    }
+
+    function updateDoodle(dt) {
+      const speed = 3.2 * dt;
+      let dx = 0, dz = 0;
+      if (isDown("left")) dx -= speed;
+      if (isDown("right")) dx += speed;
+      if (isDown("up")) dz -= speed;
+      if (isDown("down")) dz += speed;
+      if (dx || dz) {
+        state.player.group.position.x = THREE.MathUtils.clamp(state.player.group.position.x + dx, -4.4, 4.4);
+        state.player.group.position.z = THREE.MathUtils.clamp(state.player.group.position.z + dz, -4.4, 4.4);
+        const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({
+          color: palette[doodleColorIndex], transparent: true, opacity: 0.5
+        }));
+        ghost.position.copy(state.player.group.position);
+        ghost.position.y = 0.18;
+        ghost.userData.life = 1;
+        trailGroup.add(ghost);
+      }
+      trailGroup.children.forEach(obj => {
+        if (obj.userData.life !== undefined) {
+          obj.userData.life -= dt * 0.45;
+          obj.material.opacity = Math.max(0, obj.userData.life);
+        }
+        obj.rotation.x += dt * 0.9;
+        obj.rotation.y += dt * 0.7;
+      });
+      camera.position.lerp(new THREE.Vector3(0, 7.5, 8.2), 0.08);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function updateArcade(dt, elapsed) {
+      const cycle = (elapsed % state.rhythm) / state.rhythm;
+      state.eyeOpen = cycle < 0.56;
+      if (state.eye) {
+        state.eye.material = state.eyeOpen ? materials.eyeOpen : materials.eyeClosed;
+        state.eye.scale.y = state.eyeOpen ? 0.55 : 0.08;
+      }
+      if (state.core) {
+        state.core.rotation.y += dt * 0.8;
+        state.core.rotation.x += dt * 0.25;
+        if (state.shield) state.shield.rotation.y -= dt * 1.5;
+      }
+      handleContinuousMovement();
+      updateJump(dt);
+      updateEnemies(dt, elapsed);
+      updateShots(dt);
+      checkHazards();
+      updateCamera();
+      updateUI();
+      if (invuln > 0) {
+        invuln -= dt;
+        state.player.group.visible = Math.sin(elapsed * 28) > -0.25;
+      } else {
+        state.player.group.visible = true;
+      }
+    }
+
+    function handleContinuousMovement() {
+      if (isDown("left")) movePlayer(-1, 0);
+      else if (isDown("right")) movePlayer(1, 0);
+      else if (isDown("up")) movePlayer(0, -1);
+      else if (isDown("down")) movePlayer(0, 1);
+    }
+
+    function updateJump(dt) {
+      const p = state.player;
+      if (!p.jumping) return;
+      p.yVel -= dt * 0.42;
+      p.group.position.y += p.yVel;
+      if (p.group.position.y <= 0.65) {
+        p.group.position.y = 0.65;
+        p.yVel = 0;
+        p.jumping = false;
+      }
+    }
+
+    function updateEnemies(dt, elapsed) {
+      for (const e of state.enemies) {
+        const wobble = Math.sin(elapsed * e.speed + e.phase);
+        const base = e.dir === "x" ? e.gridX : e.gridZ;
+        const value = THREE.MathUtils.clamp(Math.round(base + wobble), -Math.floor(state.platformSize / 2), Math.floor(state.platformSize / 2));
+        if (e.dir === "x" && getTile(value, e.gridZ)) e.mesh.position.x = value;
+        if (e.dir === "z" && getTile(e.gridX, value)) e.mesh.position.z = value;
+        e.mesh.rotation.y += dt * 4;
+      }
+      for (const l of state.lasers) {
+        l.mesh.visible = Math.sin(elapsed * 2.2 + l.phase) > -0.2;
+        l.mesh.rotation.y = l.axis === "x" ? Math.PI / 2 : 0;
+        l.mesh.position.y = 0.76 + Math.sin(elapsed * 3 + l.phase) * 0.08;
+      }
+      for (const m of state.mines) {
+        m.mesh.rotation.y += dt * 3;
+        m.mesh.position.y = 0.47 + Math.sin(elapsed * 4 + m.x) * 0.08;
+      }
+    }
+
+    function updateShots(dt) {
+      for (let i = state.shots.length - 1; i >= 0; i--) {
+        const s = state.shots[i];
+        s.mesh.position.addScaledVector(s.dir, dt * (mode === "tunnel" ? 12 : 8));
+        s.life -= dt;
+        if (mode === "arcade" && state.coreBroken && s.mesh.position.distanceTo(state.core.position) < 1.15) {
+          shotGroup.remove(s.mesh);
+          state.shots.splice(i, 1);
+          attackCore();
+          continue;
+        }
+        if (mode === "tunnel") {
+          for (let j = state.tunnelObjects.length - 1; j >= 0; j--) {
+            const o = state.tunnelObjects[j];
+            if (s.mesh.position.distanceTo(o.mesh.position) < 0.62) {
+              hazardGroup.remove(o.mesh);
+              state.tunnelObjects.splice(j, 1);
+              score += 50;
+              s.life = 0;
+              play("paint");
+              updateUI();
+              break;
+            }
+          }
+        }
+        if (s.life <= 0) {
+          shotGroup.remove(s.mesh);
+          state.shots.splice(i, 1);
+        }
+      }
+    }
+
+    function checkHazards() {
+      if (state.player.jumping) return;
+      const p = state.player.group.position;
+      for (const e of state.enemies) if (p.distanceTo(e.mesh.position) < 0.56) damage("A patrol drone clipped the rebel.");
+      for (const m of state.mines) if (p.distanceTo(m.mesh.position) < 0.52) damage("Mine field remembers your feet.");
+      for (const l of state.lasers) {
+        if (!l.mesh.visible) continue;
+        const lx = Math.abs(p.x - l.mesh.position.x);
+        const lz = Math.abs(p.z - l.mesh.position.z);
+        if ((l.axis === "z" && lx < 0.2) || (l.axis === "x" && lz < 0.2)) damage("Laser sweep burned the route.");
+      }
+    }
+
+    function updateTunnel(dt) {
+      tunnelTimer += dt;
+      let dx = 0, dy = 0;
+      if (isDown("left")) dx -= dt * 4;
+      if (isDown("right")) dx += dt * 4;
+      if (isDown("up")) dy += dt * 4;
+      if (isDown("down")) dy -= dt * 4;
+      state.player.tunnelX = THREE.MathUtils.clamp(state.player.tunnelX + dx, -3.3, 3.3);
+      state.player.tunnelY = THREE.MathUtils.clamp(state.player.tunnelY + dy - dt * 0.35, -2.25, 2.7);
+      state.player.group.position.set(state.player.tunnelX, state.player.tunnelY, 4);
+      state.player.group.rotation.z = -dx * 1.5;
+      for (const o of state.tunnelObjects) {
+        o.mesh.position.z += dt * (5 + level * 0.4);
+        o.mesh.rotation.x += dt * o.spin;
+        o.mesh.rotation.y += dt * o.spin * 0.7;
+        if (o.mesh.position.z > 7) o.mesh.position.z = -90 - Math.random() * 18;
+        if (o.mesh.position.distanceTo(state.player.group.position) < 0.62) {
+          o.mesh.position.z = -90;
+          damage("Tunnel polygon collision.");
+        }
+      }
+      updateShots(dt);
+      camera.position.lerp(new THREE.Vector3(0, 0.7, 10), 0.08);
+      camera.lookAt(0, 0, -8);
+      if (tunnelTimer > tunnelLength) finishTunnel();
+    }
+
+    function updateCamera() {
+      const target = state.player.group.position;
+      const desired = cameraMode
+        ? new THREE.Vector3(target.x + 0.6, 8.6, target.z + 7.4)
+        : new THREE.Vector3(target.x + 3.7, 3.2, target.z + 5.2);
+      camera.position.lerp(desired, 0.08);
+      camera.lookAt(target.x, 0.25, target.z - 0.3);
+    }
+
+    function isDown(dir) {
+      const map = {
+        left: ["ArrowLeft", "a", "A"],
+        right: ["ArrowRight", "d", "D"],
+        up: ["ArrowUp", "w", "W"],
+        down: ["ArrowDown", "s", "S"]
+      };
+      return heldTouch.has(dir) || map[dir].some(k => keys.has(k));
+    }
+
+    function showToast(text) {
+      ui.toast.textContent = text;
+      ui.toast.classList.add("show");
+      clearTimeout(currentToast);
+      currentToast = setTimeout(() => ui.toast.classList.remove("show"), 1800);
+    }
+
+    function updateUI() {
+      best = Math.max(best, score);
+      ui.score.textContent = score;
+      ui.lives.textContent = lives;
+      ui.level.textContent = level;
+      ui.best.textContent = best;
+      ui.cameraBtn.textContent = cameraMode ? "CAM x2.0" : "CAM x1.0";
+      if (mode === "arcade") {
+        const left = Math.max(0, state.required - state.converted);
+        const coreText = state.coreBroken
+          ? "<strong>SHIELD DOWN</strong>"
+          : (state.eyeOpen ? "<strong>DANGER</strong> pink core is watching" : "<strong>SAFE</strong> jump now");
+        const nextText = state.coreBroken
+          ? "Shoot the center core with FIRE / Z."
+          : "Paint " + left + " more tile" + (left === 1 ? "" : "s") + ". Jump over mines only when CORE SAFE.";
+        setGuide(true, state.converted + " / " + state.required + " painted", coreText, nextText, !state.coreBroken && state.eyeOpen);
+      } else if (mode === "tunnel") {
+        setGuide(true, "BONUS TUNNEL", "<strong>SAFE</strong>", "Dodge or shoot polygons until the next level.");
+      }
+    }
+
+    function returnToMenu() {
+      mode = "menu";
+      clearGroup(world);
+      clearGroup(tileGroup);
+      clearGroup(hazardGroup);
+      clearGroup(shotGroup);
+      clearGroup(trailGroup);
+      ui.title.classList.remove("hidden");
+      ui.over.classList.add("hidden");
+      ui.stats.classList.remove("hidden");
+      ui.modeTools.classList.add("hidden");
+      ui.playGuide.classList.add("hidden");
+      addDecor(1);
+      camera.position.set(0, 4.5, 8);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function animate() {
+      const dt = Math.min(clock.getDelta(), 0.033);
+      const elapsed = clock.elapsedTime;
+      decoGroup.children.forEach((obj, i) => {
+        obj.rotation.x += dt * (0.25 + i * 0.003);
+        obj.rotation.y += dt * (0.32 + i * 0.002);
+        obj.position.y += Math.sin(elapsed + i) * 0.0015;
+      });
+      if (mode === "arcade") updateArcade(dt, elapsed);
+      if (mode === "tunnel") updateTunnel(dt);
+      if (mode === "doodle") updateDoodle(dt);
+      if (mode === "menu" || mode === "over") {
+        camera.position.lerp(new THREE.Vector3(Math.sin(elapsed * 0.22) * 2, 4.8, 8.5), 0.03);
+        camera.lookAt(0, 0, 0);
+      }
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    addEventListener("keydown", e => {
+      keys.add(e.key);
+      if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(e.key)) e.preventDefault();
+      if (e.key === " ") jump();
+      if (e.key === "z" || e.key === "Z") fire();
+    }, { passive: false });
+
+    addEventListener("keyup", e => keys.delete(e.key));
+
+    addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+      pointer.x = (e.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+      if (mode === "arcade" || mode === "tunnel" || mode === "doodle") fire();
+    });
+
+    document.querySelectorAll("[data-hold]").forEach(btn => {
+      const dir = btn.dataset.hold;
+      btn.addEventListener("pointerdown", e => { e.preventDefault(); heldTouch.add(dir); btn.setPointerCapture(e.pointerId); });
+      btn.addEventListener("pointerup", () => heldTouch.delete(dir));
+      btn.addEventListener("pointercancel", () => heldTouch.delete(dir));
+      btn.addEventListener("lostpointercapture", () => heldTouch.delete(dir));
+    });
+
+    document.querySelectorAll("[data-tap]").forEach(btn => {
+      btn.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        if (btn.dataset.tap === "jump") jump();
+        if (btn.dataset.tap === "fire") fire();
+      });
+    });
+
+    document.getElementById("startBtn").addEventListener("click", startArcade);
+    document.getElementById("restartBtn").addEventListener("click", startArcade);
+    document.getElementById("doodleBtn").addEventListener("click", startDoodle);
+    document.getElementById("gameOverMenuBtn").addEventListener("click", returnToMenu);
+    ui.menuBtn.addEventListener("click", returnToMenu);
+    ui.cameraBtn.addEventListener("click", () => { cameraMode = 1 - cameraMode; updateUI(); showToast(cameraMode ? "High tactical view: score x2." : "Close low-angle view."); });
+    ui.muteBtn.addEventListener("click", () => setMuted(!muted));
+    ui.titleMuteBtn.addEventListener("click", () => setMuted(!muted));
+    ui.clearBtn.addEventListener("click", () => { clearGroup(trailGroup); state.doodleShapes = []; play("clear"); });
+    ui.shapeBtn.addEventListener("click", () => { doodleShapeIndex = (doodleShapeIndex + 1) % 4; showToast("Shape shifted."); });
+    ui.colorBtn.addEventListener("click", () => { doodleColorIndex = (doodleColorIndex + 1) % palette.length; state.player.group.children[0].material = new THREE.MeshBasicMaterial({ color: palette[doodleColorIndex] }); showToast("Color changed."); });
+
+    ui.best.textContent = best;
+    returnToMenu();
+    animate();
+    }
+
+    // Canvas fallback keeps the game playable even when the Three.js CDN is unavailable.
+    function startCanvasFallback() {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      document.body.prepend(canvas);
+      let W = 0, H = 0, t = 0, mode2 = "menu", score2 = 0, lives2 = 3, level2 = 1;
+      let best2 = Number(localStorage.getItem(storageKey) || 0);
+      let cam2 = 0, eyeOpen2 = true, shield2 = true, converted2 = 0, required2 = 0;
+      let player = { x: 0, z: 0, y: 0, vy: 0, aimX: 0, aimZ: -1, tx: 0, ty: 0 };
+      let tiles = [], enemies = [], mines = [], lasers = [], shots = [], tunnel = [], doodles = [], sparks = [];
+      let lastMove2 = 0, lastShot2 = 0, inv2 = 0, tunnelTime = 0, colorPick = 0, shapePick = 0, toastTimer2 = 0;
+      const down = new Set();
+      const colors = ["#28f6ff", "#2178ff", "#9dff4d", "#ff4de1", "#ffad32", "#ffffff"];
+
+      function resize() {
+        W = canvas.width = Math.floor(innerWidth * Math.min(devicePixelRatio, 2));
+        H = canvas.height = Math.floor(innerHeight * Math.min(devicePixelRatio, 2));
+        canvas.style.width = innerWidth + "px";
+        canvas.style.height = innerHeight + "px";
+        ctx.setTransform(W / innerWidth, 0, 0, H / innerHeight, 0, 0);
+      }
+
+      function sound(kind) {
+        if (muted) return;
+        audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const map = { step:180, paint:650, jump:420, hit:70, shoot:880, clear:520, core:120 };
+        osc.type = kind === "hit" || kind === "core" ? "sawtooth" : "square";
+        osc.frequency.setValueAtTime(map[kind] || 300, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+        gain.gain.setValueAtTime(kind === "hit" ? 0.09 : 0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+
+      function ui2() {
+        best2 = Math.max(best2, score2);
+        ui.score.textContent = score2;
+        ui.lives.textContent = lives2;
+        ui.level.textContent = level2;
+        ui.best.textContent = best2;
+        ui.cameraBtn.textContent = cam2 ? "CAM x2.0" : "CAM x1.0";
+        if (mode2 === "arcade") {
+          const left = Math.max(0, required2 - converted2);
+          const coreText = !shield2
+            ? "<strong>SHIELD DOWN</strong>"
+            : (eyeOpen2 ? "<strong>DANGER</strong> pink core is watching" : "<strong>SAFE</strong> jump now");
+          const nextText = !shield2
+            ? "Shoot the center core with FIRE / Z."
+            : "Paint " + left + " more tile" + (left === 1 ? "" : "s") + ". Jump over mines only when CORE SAFE.";
+          setGuide(true, converted2 + " / " + required2 + " painted", coreText, nextText, shield2 && eyeOpen2);
+        } else if (mode2 === "tunnel") {
+          setGuide(true, "BONUS TUNNEL", "<strong>SAFE</strong>", "Dodge or shoot polygons until the next level.");
+        }
+      }
+
+      function setMuted2(value) {
+        muted = value;
+        ui.muteBtn.textContent = muted ? "MUTED" : "SOUND";
+        ui.titleMuteBtn.textContent = muted ? "MUTED" : "SOUND";
+      }
+
+      function toast2(text) {
+        ui.toast.textContent = text;
+        ui.toast.classList.add("show");
+        clearTimeout(toastTimer2);
+        toastTimer2 = setTimeout(() => ui.toast.classList.remove("show"), 1700);
+      }
+
+      function iso(x, z, y = 0) {
+        const s = cam2 ? Math.min(innerWidth, innerHeight) * 0.058 : Math.min(innerWidth, innerHeight) * 0.078;
+        const cx = innerWidth * 0.5;
+        const cy = cam2 ? innerHeight * 0.46 : innerHeight * 0.54;
+        return { x: cx + (x - z) * s, y: cy + (x + z) * s * 0.48 - y * s };
+      }
+
+      function drawPoly(points, fill, stroke = "#a9fbff", glow = 0) {
+        ctx.save();
+        ctx.shadowColor = fill;
+        ctx.shadowBlur = glow;
+        ctx.beginPath();
+        points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function tileAt(x, z) { return tiles.find(tile => tile.x === x && tile.z === z); }
+
+      function makeLevel() {
+        tiles = []; enemies = []; mines = []; lasers = []; shots = []; sparks = [];
+        converted2 = 0; shield2 = true; player = { x:0, z:0, y:0, vy:0, aimX:0, aimZ:-1, tx:0, ty:0 };
+        const size = Math.max(4, 5 - Math.floor((level2 - 1) / 5));
+        const half = Math.floor(size / 2);
+        for (let x = -half; x <= half; x++) {
+          for (let z = -half; z <= half; z++) {
+            if (level2 > 2 && Math.abs(x) + Math.abs(z) > 1 && Math.random() < Math.min(0.08 + level2 * 0.012, 0.2)) continue;
+            tiles.push({ x, z, hot: !(x === 0 && z === 0), done: false, hue: Math.random() > .5 ? "#ff4634" : "#ffad32" });
+          }
+        }
+        required2 = tiles.filter(tile => tile.hot).length;
+        const hot = tiles.filter(tile => tile.hot);
+        for (let i = 0; i < Math.min(1 + Math.floor(level2 / 2), 7); i++) {
+          const tile = hot[(i * 5 + level2) % hot.length];
+          enemies.push({ x: tile.x, z: tile.z, baseX: tile.x, baseZ: tile.z, axis: i % 2 ? "x" : "z", phase: i });
+        }
+        for (let i = 0; i < Math.min(1 + Math.floor(level2 / 2), 6); i++) {
+          const tile = hot[(i * 7 + 3) % hot.length];
+          if (tile) mines.push({ x: tile.x, z: tile.z });
+        }
+        for (let i = 0; i < Math.min(Math.floor((level2 - 1) / 2), 4); i++) lasers.push({ pos: -half + i * 2, axis: i % 2 ? "z" : "x", phase: i });
+        paint(false);
+      }
+
+      function paint(add) {
+        const tile = tileAt(player.x, player.z);
+        if (!tile || !tile.hot || tile.done) return;
+        tile.done = true;
+        tile.hue = Math.random() > .5 ? "#2178ff" : "#28f6ff";
+        converted2++;
+        if (add) score2 += 100 * (cam2 ? 2 : 1);
+        sound("paint");
+        if (converted2 >= required2 && shield2) {
+          shield2 = false;
+          score2 += 500 * (cam2 ? 2 : 1);
+          toast2("Shield broken. Shoot the center core.");
+          sound("core");
+        }
+        ui2();
+      }
+
+      function move(dx, dz) {
+        const now = performance.now();
+        if (mode2 !== "arcade" || now - lastMove2 < 145) return;
+        const nx = player.x + dx, nz = player.z + dz;
+        if (!tileAt(nx, nz)) return hurt("The platform forgot that tile.");
+        player.x = nx; player.z = nz; player.aimX = dx; player.aimZ = dz;
+        lastMove2 = now;
+        paint(true);
+        sound("step");
+      }
+
+      function jump2() {
+        if (mode2 === "arcade" && player.y <= 0.02) {
+          player.vy = .16;
+          if (eyeOpen2) hurt("The open eye punished the jump.", true);
+          sound("jump");
+        } else if (mode2 === "tunnel") {
+          player.ty = Math.min(2.8, player.ty + .55);
+        }
+      }
+
+      function fire2() {
+        const now = performance.now();
+        if (now - lastShot2 < 170) return;
+        lastShot2 = now;
+        sound("shoot");
+        if (mode2 === "arcade") shots.push({ x: player.x, z: player.z, y: .7, dx: player.aimX || 0, dz: player.aimZ || -1, life: 1.1 });
+        if (mode2 === "tunnel") shots.push({ x: player.tx, y: player.ty, z: 4, dx: 0, dz: -1, life: 1.4 });
+        if (mode2 === "doodle") {
+          doodles.push({ x: player.tx, z: player.ty, color: colors[colorPick], shape: shapePick, r: Math.random() * 6 });
+          sound("paint");
+        }
+      }
+
+      function hurt(text, watcher = false) {
+        if (inv2 > 0 && !watcher) return;
+        lives2--;
+        inv2 = 1.2;
+        toast2(text);
+        sound("hit");
+        if (lives2 <= 0) over2();
+        ui2();
+      }
+
+      function startArcade2() {
+        mode2 = "arcade"; score2 = 0; lives2 = 3; level2 = 1;
+        ui.title.classList.add("hidden"); ui.over.classList.add("hidden");
+        ui.stats.classList.remove("hidden"); ui.modeTools.classList.add("hidden");
+        ui.playGuide.classList.remove("hidden");
+        makeLevel(); ui2(); toast2("Goal: paint every red/orange tile."); sound("clear");
+      }
+
+      function startDoodle2() {
+        mode2 = "doodle"; doodles = []; sparks = []; player.tx = 0; player.ty = 0;
+        ui.title.classList.add("hidden"); ui.over.classList.add("hidden");
+        ui.stats.classList.add("hidden"); ui.modeTools.classList.remove("hidden");
+        ui.playGuide.classList.remove("hidden");
+        setGuide(true, "DOODLE MODE", "<strong>NO ENEMIES</strong>", "Move around. FIRE stamps shapes. COLOR and SHAPE change the trail.");
+        toast2("Doodle mode: move and stamp shapes.");
+      }
+
+      function menu2() {
+        mode2 = "menu"; ui.title.classList.remove("hidden"); ui.over.classList.add("hidden");
+        ui.stats.classList.remove("hidden"); ui.modeTools.classList.add("hidden"); ui.playGuide.classList.add("hidden"); ui2();
+      }
+
+      function over2() {
+        mode2 = "over";
+        best2 = Math.max(best2, score2);
+        localStorage.setItem(storageKey, String(best2));
+        ui.finalText.textContent = "Score " + score2 + " / Best " + best2;
+        ui.over.classList.remove("hidden");
+        ui.playGuide.classList.add("hidden");
+        ui2();
+      }
+
+      function startTunnel2() {
+        mode2 = "tunnel"; tunnelTime = 0; tunnel = []; shots = []; player.tx = 0; player.ty = 0;
+        for (let i = 0; i < 34; i++) tunnel.push({ x: (Math.random() - .5) * 6.4, y: (Math.random() - .5) * 4.5, z: -i * 2.8 - 6, color: colors[i % colors.length], shape: i % 3 });
+        toast2("Tunnel bonus. Dodge or shoot the drifting polygons.");
+        setGuide(true, "BONUS TUNNEL", "<strong>SAFE</strong>", "Dodge or shoot polygons until the next level.");
+      }
+
+      function updateArcade(dt) {
+        eyeOpen2 = (t % Math.max(1.05, 2.35 - level2 * .08)) / Math.max(1.05, 2.35 - level2 * .08) < .56;
+        if (down.has("left")) move(-1, 0); else if (down.has("right")) move(1, 0); else if (down.has("up")) move(0, -1); else if (down.has("down")) move(0, 1);
+        if (player.y > 0 || player.vy > 0) { player.vy -= dt * .42; player.y = Math.max(0, player.y + player.vy); }
+        enemies.forEach(e => {
+          const wob = Math.round(Math.sin(t * (0.9 + level2 * .08) + e.phase));
+          if (e.axis === "x" && tileAt(e.baseX + wob, e.baseZ)) e.x = e.baseX + wob;
+          if (e.axis === "z" && tileAt(e.baseX, e.baseZ + wob)) e.z = e.baseZ + wob;
+          if (player.y < .2 && Math.hypot(player.x - e.x, player.z - e.z) < .55) hurt("A patrol drone clipped the rebel.");
+        });
+        mines.forEach(m => { if (player.y < .2 && player.x === m.x && player.z === m.z) hurt("Mine field remembers your feet."); });
+        lasers.forEach(l => { if (Math.sin(t * 2.2 + l.phase) > -0.2 && player.y < .2 && ((l.axis === "z" && player.x === l.pos) || (l.axis === "x" && player.z === l.pos))) hurt("Laser sweep burned the route."); });
+        shots.forEach(s => { s.x += s.dx * dt * 7; s.z += s.dz * dt * 7; s.life -= dt; });
+        shots = shots.filter(s => {
+          const hitCore = !shield2 && Math.hypot(s.x, s.z) < 1.05;
+          if (hitCore) { score2 += 1200 * (cam2 ? 2 : 1); level2++; ui2(); startTunnel2(); return false; }
+          return s.life > 0;
+        });
+        inv2 = Math.max(0, inv2 - dt);
+        ui2();
+      }
+
+      function updateTunnel(dt) {
+        tunnelTime += dt;
+        if (down.has("left")) player.tx -= dt * 4;
+        if (down.has("right")) player.tx += dt * 4;
+        if (down.has("up")) player.ty += dt * 4;
+        if (down.has("down")) player.ty -= dt * 4;
+        player.tx = Math.max(-3.2, Math.min(3.2, player.tx));
+        player.ty = Math.max(-2.2, Math.min(2.8, player.ty - dt * .25));
+        shots.forEach(s => { s.z -= dt * 12; s.life -= dt; });
+        tunnel.forEach(o => {
+          o.z += dt * (5 + level2 * .4);
+          if (o.z > 6) o.z = -92;
+          if (Math.abs(o.z - 4) < .45 && Math.hypot(o.x - player.tx, o.y - player.ty) < .55) { o.z = -92; hurt("Tunnel polygon collision."); }
+          shots.forEach(s => { if (Math.abs(o.z - s.z) < .5 && Math.hypot(o.x - s.x, o.y - s.y) < .55) { o.z = -92; s.life = 0; score2 += 50; ui2(); } });
+        });
+        shots = shots.filter(s => s.life > 0);
+        if (tunnelTime > 14) { mode2 = "arcade"; makeLevel(); toast2("Level " + level2 + ": surveillance geometry shifts."); }
+      }
+
+      function updateDoodle(dt) {
+        if (down.has("left")) player.tx -= dt * 3.2;
+        if (down.has("right")) player.tx += dt * 3.2;
+        if (down.has("up")) player.ty -= dt * 3.2;
+        if (down.has("down")) player.ty += dt * 3.2;
+        player.tx = Math.max(-4.4, Math.min(4.4, player.tx));
+        player.ty = Math.max(-4.4, Math.min(4.4, player.ty));
+        if (down.size) sparks.push({ x: player.tx, z: player.ty, life: 1, color: colors[colorPick] });
+        sparks.forEach(s => s.life -= dt * .45);
+        sparks = sparks.filter(s => s.life > 0);
+      }
+
+      function drawTile(tile) {
+        const p = iso(tile.x, tile.z), s = cam2 ? 30 : 42, h = s * .48;
+        drawPoly([{x:p.x,y:p.y-h},{x:p.x+s,y:p.y},{x:p.x,y:p.y+h},{x:p.x-s,y:p.y}], tile.hue, "#a9fbff", tile.done ? 12 : 5);
+      }
+
+      function drawShapeAt(x, z, y, color, kind = 0, size = 18) {
+        const p = iso(x, z, y);
+        if (kind === 0) drawPoly([{x:p.x,y:p.y-size},{x:p.x+size,y:p.y+size*.6},{x:p.x-size,y:p.y+size*.6}], color, "#ffffff", 10);
+        else if (kind === 1) drawPoly([{x:p.x,y:p.y-size},{x:p.x+size,y:p.y},{x:p.x,y:p.y+size},{x:p.x-size,y:p.y}], color, "#ffffff", 10);
+        else drawPoly([{x:p.x-size,y:p.y-size},{x:p.x+size,y:p.y-size},{x:p.x+size,y:p.y+size},{x:p.x-size,y:p.y+size}], color, "#ffffff", 10);
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, innerWidth, innerHeight);
+        ctx.fillStyle = "#010207"; ctx.fillRect(0, 0, innerWidth, innerHeight);
+        for (let i = 0; i < 18; i++) drawShapeAt(Math.sin(t + i) * (5 + i * .12), Math.cos(t * .7 + i) * (5 + i * .15), -1 + (i % 5) * .6, colors[i % colors.length], i % 3, 9 + (i % 4) * 3);
+        if (mode2 === "arcade") {
+          tiles.slice().sort((a,b) => (a.x+a.z)-(b.x+b.z)).forEach(drawTile);
+          lasers.forEach(l => { if (Math.sin(t * 2.2 + l.phase) > -0.2) { ctx.globalAlpha = .75; for (let i=-4;i<=4;i++) drawShapeAt(l.axis === "z" ? l.pos : i, l.axis === "x" ? l.pos : i, .3, "#fff05a", 2, 8); ctx.globalAlpha = 1; } });
+          mines.forEach(m => drawShapeAt(m.x, m.z, .35 + Math.sin(t*4)*.08, "#ff4634", 1, 14));
+          enemies.forEach((e,i) => drawShapeAt(e.x, e.z, .55, "#ff4de1", i % 3, 18));
+          shots.forEach(s => drawShapeAt(s.x, s.z, s.y, "#ffffff", 1, 7));
+          drawShapeAt(0, 0, 2.55, "#101733", 2, 32);
+          if (shield2) { ctx.globalAlpha = .35; drawShapeAt(0, 0, 2.55, "#28f6ff", 1, 48); ctx.globalAlpha = 1; }
+          drawShapeAt(0, -.18, 2.8, eyeOpen2 ? "#ff4de1" : "#122652", eyeOpen2 ? 1 : 2, eyeOpen2 ? 16 : 7);
+          if (inv2 <= 0 || Math.sin(t*28) > -0.25) drawShapeAt(player.x, player.z, .65 + player.y, "#9dff4d", 1, 18);
+        } else if (mode2 === "tunnel") {
+          tunnel.forEach(o => {
+            const scale = Math.max(.22, 1.4 - Math.abs(o.z) / 70);
+            const x = innerWidth/2 + o.x * 50 * scale, y = innerHeight/2 - o.y * 50 * scale;
+            drawPoly([{x,y:y-18*scale},{x:x+18*scale,y},{x,y:y+18*scale},{x:x-18*scale,y}], o.color, "#ffffff", 10);
+          });
+          shots.forEach(s => drawPoly([{x:innerWidth/2+s.x*58,y:innerHeight/2-s.y*58-6},{x:innerWidth/2+s.x*58+6,y:innerHeight/2-s.y*58},{x:innerWidth/2+s.x*58,y:innerHeight/2-s.y*58+6},{x:innerWidth/2+s.x*58-6,y:innerHeight/2-s.y*58}], "#ffffff", "#ffffff", 12));
+          drawPoly([{x:innerWidth/2+player.tx*58,y:innerHeight/2-player.ty*58-18},{x:innerWidth/2+player.tx*58+20,y:innerHeight/2-player.ty*58+12},{x:innerWidth/2+player.tx*58-20,y:innerHeight/2-player.ty*58+12}], "#9dff4d", "#ffffff", 12);
+        } else if (mode2 === "doodle") {
+          for (let x=-4;x<=4;x++) for (let z=-4;z<=4;z++) drawTile({x,z,hue:"rgba(40,246,255,.18)"});
+          sparks.forEach(s => { ctx.globalAlpha = s.life; drawShapeAt(s.x, s.z, .15, s.color, 1, 5); ctx.globalAlpha = 1; });
+          doodles.forEach(d => drawShapeAt(d.x, d.z, .5, d.color, d.shape, 18));
+          drawShapeAt(player.tx, player.ty, .7, colors[colorPick], 1, 18);
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min((now - (loop.last || now)) / 1000, .033);
+        loop.last = now; t += dt;
+        if (mode2 === "arcade") updateArcade(dt);
+        if (mode2 === "tunnel") updateTunnel(dt);
+        if (mode2 === "doodle") updateDoodle(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      addEventListener("resize", resize);
+      addEventListener("keydown", e => {
+        if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(e.key)) e.preventDefault();
+        const map = { ArrowLeft:"left", a:"left", A:"left", ArrowRight:"right", d:"right", D:"right", ArrowUp:"up", w:"up", W:"up", ArrowDown:"down", s:"down", S:"down" };
+        if (map[e.key]) down.add(map[e.key]);
+        if (e.key === " ") jump2();
+        if (e.key === "z" || e.key === "Z") fire2();
+      }, { passive:false });
+      addEventListener("keyup", e => {
+        const map = { ArrowLeft:"left", a:"left", A:"left", ArrowRight:"right", d:"right", D:"right", ArrowUp:"up", w:"up", W:"up", ArrowDown:"down", s:"down", S:"down" };
+        if (map[e.key]) down.delete(map[e.key]);
+      });
+      addEventListener("pointerdown", e => { if (!e.target.closest("button") && ["arcade","tunnel","doodle"].includes(mode2)) fire2(); });
+      document.querySelectorAll("[data-hold]").forEach(btn => {
+        const dir = btn.dataset.hold;
+        btn.addEventListener("pointerdown", e => { e.preventDefault(); down.add(dir); btn.setPointerCapture(e.pointerId); });
+        btn.addEventListener("pointerup", () => down.delete(dir));
+        btn.addEventListener("pointercancel", () => down.delete(dir));
+        btn.addEventListener("lostpointercapture", () => down.delete(dir));
+      });
+      document.querySelectorAll("[data-tap]").forEach(btn => btn.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        if (btn.dataset.tap === "jump") jump2();
+        if (btn.dataset.tap === "fire") fire2();
+      }));
+      document.getElementById("startBtn").addEventListener("click", startArcade2);
+      document.getElementById("restartBtn").addEventListener("click", startArcade2);
+      document.getElementById("doodleBtn").addEventListener("click", startDoodle2);
+      document.getElementById("gameOverMenuBtn").addEventListener("click", menu2);
+      ui.menuBtn.addEventListener("click", menu2);
+      ui.cameraBtn.addEventListener("click", () => { cam2 = 1 - cam2; ui2(); toast2(cam2 ? "High tactical view: score x2." : "Close low-angle view."); });
+      ui.muteBtn.addEventListener("click", () => setMuted2(!muted));
+      ui.titleMuteBtn.addEventListener("click", () => setMuted2(!muted));
+      ui.clearBtn.addEventListener("click", () => { doodles = []; sparks = []; sound("clear"); });
+      ui.shapeBtn.addEventListener("click", () => { shapePick = (shapePick + 1) % 3; toast2("Shape shifted."); });
+      ui.colorBtn.addEventListener("click", () => { colorPick = (colorPick + 1) % colors.length; toast2("Color changed."); });
+      resize();
+      ui2();
+      requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
